@@ -13,7 +13,10 @@
   const BANK_BY_ID = {};
   BANK.forEach((q, i) => { q.no = i + 1; BANK_BY_ID[q.id] = q; });
   const BAB_NAME = { mat: 'Matriks', trf: 'Transformasi Geometri' };
-  const LEVEL_NAME = { mudah: 'Mudah', sedang: 'Sedang', hots: 'HOTS/Tipe PAS' };
+  const LEVEL_NAME = { mudah: 'Mudah', sedang: 'Sedang', hots: 'HOTS/Tipe PAS', sukar: 'Sukar' };
+  const KISI = window.KISI || [];
+  const KISI_BY_ID = window.KISI_BY_ID || {};
+  const KISI_TOTAL = KISI.reduce((s, k) => s + k.soal.length, 0);
   const HIST_MAX = 300;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -29,6 +32,7 @@
     return {
       v: 1, theme: null, createdAt: Date.now(),
       bank: {},                                   // id → {sel, ok, attempts, wrong, ts}
+      kisi: {},                                   // id soal kisi-kisi → {sel, ok, attempts, wrong, ts}
       gen: { topic: 'mix', session: null, history: [] },
       pas: { paket: 'std', useGen: false, history: [], active: null, last: null },
       ui: { bankFilter: { bab: 'all', sub: 'all', level: 'all', status: 'all', src: 'all' } }
@@ -40,6 +44,7 @@
     s.theme = d.theme === 'dark' || d.theme === 'light' ? d.theme : null;
     s.createdAt = d.createdAt || s.createdAt;
     if (d.bank && typeof d.bank === 'object') s.bank = d.bank;
+    if (d.kisi && typeof d.kisi === 'object') s.kisi = d.kisi;
     if (d.gen && typeof d.gen === 'object') {
       s.gen.topic = ['mix', 'mat', 'trf'].includes(d.gen.topic) ? d.gen.topic : 'mix';
       s.gen.session = d.gen.session && Array.isArray(d.gen.session.items) ? d.gen.session : null;
@@ -219,8 +224,8 @@
   /* ===================================================================
      ROUTER
      =================================================================== */
-  const TABS = ['home', 'materi', 'contoh', 'bank', 'gen', 'pas'];
-  const TITLES = { home: 'Beranda', materi: 'Ringkasan Materi', contoh: 'Contoh Soal', bank: 'Bank Soal', gen: 'Generator Soal Acak', pas: 'Simulasi PAS' };
+  const TABS = ['home', 'kisi', 'materi', 'contoh', 'bank', 'gen', 'pas'];
+  const TITLES = { home: 'Beranda', kisi: 'Latihan Kisi-kisi', materi: 'Ringkasan Materi', contoh: 'Contoh Soal', bank: 'Bank Soal', gen: 'Generator Soal Acak', pas: 'Simulasi PAS' };
   const rendered = {};
   let current = null;
   function go(tab, force) {
@@ -251,6 +256,13 @@
       correct += (r.attempts || 0) - (r.wrong || 0);
       if (r.wrong) everWrong++;
     });
+    let kisiDone = 0, kisiOk = 0;
+    Object.keys(S.kisi).forEach(id => {
+      const r = S.kisi[id]; if (!KISI_BY_ID[id] || !r) return;
+      kisiDone++; if (r.ok) kisiOk++;
+      attempts += r.attempts || 0;
+      correct += (r.attempts || 0) - (r.wrong || 0);
+    });
     const gh = S.gen.history;
     attempts += gh.length; correct += gh.filter(h => h.ok).length;
     let best = null;
@@ -260,7 +272,7 @@
       correct += h.genCorrect || 0;
       if (best == null || h.score > best) best = h.score;
     });
-    return { attempts, correct, acc: attempts ? Math.round(correct / attempts * 100) : 0, uniq, everWrong, per, genCount: gh.length, best, last: S.pas.history[0] };
+    return { attempts, correct, acc: attempts ? Math.round(correct / attempts * 100) : 0, uniq, everWrong, per, kisiDone, kisiOk, genCount: gh.length, best, last: S.pas.history[0] };
   }
   function renderHome() {
     const st = stats();
@@ -273,8 +285,8 @@
         <h2>Siap PAS: Matriks &amp; Transformasi Geometri</h2>
         <p>Ringkasan rumus, contoh soal bertahap, ${BANK.length} soal latihan (termasuk soal asli PH/kisi-kisi), generator soal tanpa batas, dan simulasi ujian CBT — semuanya tersimpan di perangkat ini.</p>
         <div class="btn-row" style="margin-top:14px">
-          <button class="btn filled" data-go="pas"><span class="ms">timer</span>Mulai Simulasi PAS</button>
-          <button class="btn tonal" data-go="bank"><span class="ms">quiz</span>Latihan Bank Soal</button>
+          <button class="btn filled" data-go="kisi"><span class="ms">checklist</span>Latihan Sesuai Kisi-kisi</button>
+          <button class="btn tonal" data-go="pas"><span class="ms">timer</span>Mulai Simulasi PAS</button>
         </div>
       </div>
 
@@ -287,7 +299,12 @@
 
       <div class="grid-2">
         <div class="card">
-          <div class="card-title"><span class="ms">bar_chart</span><h3>Progres Bank Soal</h3></div>
+          <div class="card-title"><span class="ms">bar_chart</span><h3>Progres Latihan</h3></div>
+          <div class="progress-row">
+            <span>Kisi-kisi PAS (30 nomor)</span><b>${st.kisiDone}/${KISI_TOTAL}</b>
+            <div class="bar"><i style="width:${pct(st.kisiDone, KISI_TOTAL)}%"></i></div>
+            <span class="small muted">${st.kisiOk} soal terakhir dijawab benar</span>
+          </div>
           ${['mat', 'trf'].map(b => `
             <div class="progress-row">
               <span>${BAB_NAME[b]}</span><b>${st.per[b].done}/${st.per[b].total}</b>
@@ -309,6 +326,7 @@
 
       <h3 style="margin:8px 0 12px">Mulai belajar</h3>
       <div class="quick" style="margin-bottom:16px">
+        <button class="quick-item" data-go="kisi"><span class="ms">checklist</span><b>Kisi-kisi PAS</b><small>${KISI_TOTAL} soal urut no. 1–30 sesuai kisi-kisi</small></button>
         <button class="quick-item" data-go="materi"><span class="ms">menu_book</span><b>Ringkasan Materi</b><small>Konsep, tabel rumus cepat, jebakan umum</small></button>
         <button class="quick-item" data-go="contoh"><span class="ms">lightbulb</span><b>Contoh Soal</b><small>${window.CONTOH.length} pembahasan langkah demi langkah</small></button>
         <button class="quick-item" data-go="bank"><span class="ms">quiz</span><b>Bank Soal</b><small>${BANK.filter(q => q.asli).length} soal asli + ${BANK.filter(q => !q.asli).length} variasi</small></button>
@@ -379,6 +397,127 @@
     Object.keys(rendered).forEach(k => delete rendered[k]);
     go('home', true);
     toast('Progres perangkat telah direset.');
+  }
+
+  /* ===================================================================
+     TAB KISI-KISI — latihan berurutan sesuai kisi-kisi PAS
+     =================================================================== */
+  let kisiFilter = 'all';
+  function kisiStatusBadge(q) {
+    const r = S.kisi[q.id];
+    if (!r) return '';
+    return r.ok ? '<span class="badge ok">✓ Benar</span>' : '<span class="badge bad">✗ Salah</span>';
+  }
+  function kisiSectionDone(k) {
+    const n = k.soal.length;
+    const ok = k.soal.filter(q => S.kisi[q.id] && S.kisi[q.id].ok).length;
+    const done = k.soal.filter(q => S.kisi[q.id]).length;
+    return { n, ok, done };
+  }
+  function renderKisi() {
+    const v = $('#view-kisi');
+    v.innerHTML = `
+      <div class="page-head"><div class="eyebrow"><span class="ms">checklist</span>Kisi-kisi PAS 11 MTK TL</div><h2>Latihan Sesuai Kisi-kisi</h2>
+        <p>Urutan sama persis dengan nomor soal di kisi-kisi (30 nomor, 120 menit). Setiap nomor berisi 2–3 soal latihan beserta pembahasan lengkap. Jawab dulu, atau tekan <b>Lihat pembahasan</b> jika ingin langsung belajar.</p></div>
+      <div class="card elev">
+        <div class="progress-row" style="margin-bottom:6px">
+          <span><b>Progres kisi-kisi</b></span><b id="kisiCount"></b>
+          <div class="bar"><i id="kisiBar" style="width:0%"></i></div>
+        </div>
+        <div class="btn-row" style="justify-content:space-between">
+          <div class="seg" id="kisiSeg" role="group" aria-label="Filter soal">
+            <button type="button" data-f="all">Semua</button><button type="button" data-f="belum">Belum dikerjakan</button><button type="button" data-f="salah">Pernah salah</button>
+          </div>
+          <button class="btn tonal" type="button" id="kisiSim"><span class="ms">timer</span>Simulasi 30 soal · 120 menit</button>
+        </div>
+      </div>
+      <nav class="subnav" id="kisiNav" aria-label="Nomor kisi-kisi"></nav>
+      <div id="kisiList"></div>`;
+    $$('#kisiSeg button', v).forEach(b => b.addEventListener('click', () => { kisiFilter = b.dataset.f; drawKisi(); }));
+    $('#kisiSim', v).addEventListener('click', () => { S.pas.paket = 'kisi'; save(); pasView = 'setup'; go('pas', true); });
+    drawKisi();
+  }
+  function updateKisiProgress() {
+    const done = Object.keys(S.kisi).filter(id => KISI_BY_ID[id]).length;
+    const c = $('#kisiCount'); if (c) c.textContent = `${done}/${KISI_TOTAL} soal`;
+    const b = $('#kisiBar'); if (b) b.style.width = Math.round(done / KISI_TOTAL * 100) + '%';
+    const nav = $('#kisiNav');
+    if (nav) $$('.chip', nav).forEach(ch => {
+      const k = KISI.find(x => x.no === +ch.dataset.no);
+      const s = kisiSectionDone(k);
+      ch.classList.toggle('done', s.ok === s.n);
+      ch.classList.toggle('part', s.done > 0 && s.ok < s.n);
+    });
+  }
+  function drawKisi() {
+    const v = $('#view-kisi');
+    $$('#kisiSeg button', v).forEach(b => b.setAttribute('aria-pressed', b.dataset.f === kisiFilter ? 'true' : 'false'));
+    const keep = (q) => {
+      const r = S.kisi[q.id];
+      if (kisiFilter === 'belum') return !r;
+      if (kisiFilter === 'salah') return r && r.wrong > 0;
+      return true;
+    };
+    const visible = KISI.filter(k => k.soal.some(keep));
+    $('#kisiNav', v).innerHTML = visible.map(k => `<button class="chip mono" type="button" data-no="${k.no}">${k.no}</button>`).join('');
+    $$('#kisiNav .chip', v).forEach(c => c.addEventListener('click', () => {
+      const t = document.getElementById('kisi-' + c.dataset.no);
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    const list = $('#kisiList', v);
+    list.innerHTML = '';
+    if (!visible.length) list.innerHTML = `<div class="empty"><span class="ms">done_all</span>Tidak ada soal pada filter ini.</div>`;
+    visible.forEach(k => {
+      const sec = document.createElement('section');
+      sec.className = 'card kisi-sec ' + k.bab;
+      sec.id = 'kisi-' + k.no;
+      sec.innerHTML = `
+        <div class="kisi-head">
+          <span class="kisi-no mono">${k.no}</span>
+          <div class="kisi-meta">
+            <div class="qhead" style="margin-bottom:4px"><span class="badge ${k.level}">${LEVEL_NAME[k.level]}</span><span class="badge ${k.bab}">${esc(k.topik)}</span><span class="badge">${k.soal.length} soal</span></div>
+            <p class="kisi-ind">${esc(k.ind)}</p>
+          </div>
+        </div>
+        <div class="qlist"></div>`;
+      const ql = sec.querySelector('.qlist');
+      k.soal.filter(keep).forEach(q => ql.appendChild(kisiCard(q)));
+      list.appendChild(sec);
+    });
+    updateKisiProgress();
+  }
+  function kisiCard(q, fresh) {
+    const r = S.kisi[q.id];
+    const el = createQCard(q, {
+      num: q.kisi + '.' + q.kisiPart, status: kisiStatusBadge(q), hideLevel: true,
+      reveal: !!r && !fresh, selected: r ? r.sel : null, collapsed: true,
+      onPick: (i, card) => answerKisi(q, i, card)
+    });
+    kisiFoot(el, q, !!r && !fresh);
+    return el;
+  }
+  function kisiFoot(card, q, answered) {
+    const foot = card.querySelector('.qfoot');
+    if (answered) {
+      foot.innerHTML = `<button class="btn outline" type="button"><span class="ms">restart_alt</span>Kerjakan ulang</button><span class="small muted" style="align-self:center">Percobaan: <b class="mono">${S.kisi[q.id].attempts}×</b></span>`;
+      foot.querySelector('button').addEventListener('click', () => card.replaceWith(kisiCard(q, true)));
+    } else {
+      foot.innerHTML = `<button class="btn text" type="button"><span class="ms">visibility</span>Lihat pembahasan</button>`;
+      foot.querySelector('button').addEventListener('click', () => {
+        reveal(card, q, null);
+        foot.innerHTML = `<button class="btn outline" type="button"><span class="ms">restart_alt</span>Coba jawab</button>`;
+        foot.querySelector('button').addEventListener('click', () => card.replaceWith(kisiCard(q, true)));
+      });
+    }
+  }
+  function answerKisi(q, i, card) {
+    const r = S.kisi[q.id] || (S.kisi[q.id] = { attempts: 0, wrong: 0 });
+    r.attempts++; r.sel = i; r.ok = i === q.ans; if (!r.ok) r.wrong++; r.ts = Date.now();
+    save();
+    reveal(card, q, i, { animate: true });
+    card.querySelector('.qhead').innerHTML = badgesHTML(q, { num: q.kisi + '.' + q.kisiPart, status: kisiStatusBadge(q), hideLevel: true });
+    kisiFoot(card, q, true);
+    updateKisiProgress();
   }
 
   /* ===================================================================
@@ -716,6 +855,7 @@
      TAB 5 — SIMULASI PAS (CBT)
      =================================================================== */
   const PAKET = [
+    { id: 'kisi', name: 'Sesuai Kisi-kisi', n: KISI.length || 30, min: 120, desc: 'Format PAS besok: 1 soal per nomor kisi, urut 1–30' },
     { id: 'mini', name: 'Mini', n: 10, min: 20, desc: 'Pemanasan cepat' },
     { id: 'std', name: 'Standar', n: 25, min: 60, desc: 'Setara satu sesi PAS' },
     { id: 'full', name: 'Lengkap', n: 40, min: 90, desc: 'Latihan daya tahan' }
@@ -723,7 +863,7 @@
   let pasView = 'setup';
   let timerId = null;
   let reviewFilter = 'all';
-  const itemQ = (it) => (it.b ? BANK_BY_ID[it.b] : it.g);
+  const itemQ = (it) => (it.k ? KISI_BY_ID[it.k] : it.b ? BANK_BY_ID[it.b] : it.g);
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
   function remainingSec(A) { return Math.round((A.startedAt + A.duration * 1000 - Date.now()) / 1000); }
 
@@ -771,7 +911,14 @@
     return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0');
   }
   function startExam() {
-    const pk = PAKET.find(p => p.id === S.pas.paket) || PAKET[1];
+    const pk = PAKET.find(p => p.id === S.pas.paket) || PAKET[2];
+    if (pk.id === 'kisi') {
+      const items = KISI.map(k => ({ k: U.pick(k.soal).id, bab: k.bab }));
+      S.pas.active = { id: 'P' + Date.now().toString(36), paket: pk.id, startedAt: Date.now(), duration: pk.min * 60, items, answers: items.map(() => null), ragu: items.map(() => false), idx: 0 };
+      save(); renderExam();
+      toast(`Ujian dimulai: ${items.length} soal sesuai kisi-kisi, ${pk.min} menit. Semangat!`);
+      return;
+    }
     const nGen = S.pas.useGen ? Math.round(pk.n * 0.3) : 0;
     const nBank = pk.n - nGen;
     const half = Math.ceil(nBank / 2);
@@ -886,9 +1033,10 @@
       if (sel != null) answered++;
       if (sel === q.ans) { correct++; per[q.bab].c++; }
       if (sel == null) return;
-      if (it.b) {
-        // jawaban soal bank ikut tercatat di progres Bank Soal (filter "Pernah salah")
-        const r = S.bank[it.b] || (S.bank[it.b] = { attempts: 0, wrong: 0 });
+      if (it.b || it.k) {
+        // jawaban soal bank/kisi ikut tercatat di progres tab masing-masing (filter "Pernah salah")
+        const store = it.k ? S.kisi : S.bank, id = it.k || it.b;
+        const r = store[id] || (store[id] = { attempts: 0, wrong: 0 });
         r.attempts++; r.sel = sel; r.ok = sel === q.ans; if (!r.ok) r.wrong++; r.ts = Date.now();
       } else { genAnswered++; if (sel === q.ans) genCorrect++; }
     });
@@ -939,7 +1087,9 @@
       </div>
       <div class="qlist" id="revList"></div>`;
     $('#resNew', v).addEventListener('click', () => { pasView = 'setup'; renderPas(); });
-    $('#resWrong', v).addEventListener('click', () => { Object.assign(S.ui.bankFilter, { bab: 'all', sub: 'all', level: 'all', status: 'salah', src: 'all' }); save(); go('bank', true); });
+    $('#resWrong', v).addEventListener('click', () => {
+      if (R.paket === 'kisi') { kisiFilter = 'salah'; go('kisi', true); return; }
+      Object.assign(S.ui.bankFilter, { bab: 'all', sub: 'all', level: 'all', status: 'salah', src: 'all' }); save(); go('bank', true); });
     $$('#revSeg button', v).forEach(b => b.addEventListener('click', () => { reviewFilter = b.dataset.f; drawReview(); }));
     drawReview();
   }
@@ -978,7 +1128,7 @@
     if (meta) meta.setAttribute('content', t === 'dark' ? '#11141a' : '#f5f7fc');
   }
 
-  const RENDER = { home: renderHome, materi: renderMateri, contoh: renderContoh, bank: renderBank, gen: renderGen, pas: renderPas };
+  const RENDER = { home: renderHome, kisi: renderKisi, materi: renderMateri, contoh: renderContoh, bank: renderBank, gen: renderGen, pas: renderPas };
 
   function init() {
     applyTheme();

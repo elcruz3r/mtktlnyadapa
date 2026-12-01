@@ -7,6 +7,7 @@ Situs ini statis murni (HTML + CSS + JavaScript biasa), tanpa build tools atau N
 | Tab | Fitur |
 |---|---|
 | Beranda | Statistik progres, akurasi, export/import backup `.json`, reset progres |
+| Kisi-kisi | 80 soal latihan berurutan sesuai kisi-kisi PAS no. 1–30 (2–3 soal per nomor) + pembahasan; paket simulasi 30 soal · 120 menit |
 | Materi | Ringkasan konsep, tabel rumus cepat, diagram SVG, daftar jebakan umum |
 | Contoh | 15 contoh soal: Soal → Diketahui & Konsep → Langkah → Jawaban Akhir |
 | Bank Soal | 124 soal (57 soal asli PH/kisi-kisi + 67 variasi Mudah → Sedang → HOTS), filter bab/sub-materi/tingkat/status/sumber |
@@ -21,6 +22,7 @@ js/util.js          helper matematika & LaTeX
 js/diagrams.js      generator SVG bidang Kartesius & alur komposisi
 js/materi-data.js   ringkasan materi + contoh soal
 js/bank-soal.js     bank soal
+js/kisi-kisi.js     latihan sesuai kisi-kisi PAS (no. 1–30)
 js/generator.js     mesin soal acak
 js/app.js           navigasi, kuis, simulasi, localStorage
 ```
