@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PAS MTK TL XI · Matriks & Transformasi Geometri</title>
+  <meta name="description" content="Media belajar interaktif persiapan PAS Matematika Tingkat Lanjut Kelas XI: Matriks dan Transformasi Geometri — ringkasan, contoh soal, bank soal, generator soal acak, dan simulasi CBT.">
+  <meta name="theme-color" content="#f5f7fc">
+
+  <!-- Tema awal dipasang sebelum CSS agar tidak berkedip -->
+  <script>
+    (function () {
+      var t = 'light';
+      try {
+        var s = JSON.parse(localStorage.getItem('pas_mtk_tl_xi_v1') || '{}');
+        t = s.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (e) {}
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+
+  <!-- Font: Plus Jakarta Sans (teks), JetBrains Mono (timer & angka), Material Symbols (ikon) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <!-- icon_names: hanya ikon yang dipakai (urut abjad) agar unduhan font kecil di HP -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&icon_names=account_tree,auto_awesome,bar_chart,bolt,calculate,cancel,casino,check_circle,chevron_left,chevron_right,dark_mode,delete,done_all,download,emoji_events,expand_more,fact_check,filter_alt_off,flag,flip,format_list_numbered,functions,grid_on,grid_view,help,history,home,info,insights,light_mode,lightbulb,menu_book,open_with,percent,play_arrow,quiz,refresh,replay,restart_alt,rotate_left,rule,save,school,search_off,stairs,swap_horiz,table_chart,task_alt,timer,troubleshoot,tune,undo,upload,verified,warning,zoom_out_map&display=block">
+
+  <!-- KaTeX (renderer utama, delimiter kompatibel MathJax) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Urutan penting: util → diagram → data → generator → app -->
+  <script defer src="js/util.js"></script>
+  <script defer src="js/diagrams.js"></script>
+  <script defer src="js/materi-data.js"></script>
+  <script defer src="js/bank-soal.js"></script>
+  <script defer src="js/generator.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Lewati ke konten</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">∑</span>
+      <div class="brand-text">
+        <b>PAS MTK TL XI</b>
+        <small>Matriks · Transformasi Geometri</small>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="save-chip" id="saveChip" title="Progres tersimpan di perangkat ini">
+        <span class="ms">check_circle</span><span>Tersimpan lokal</span>
+      </span>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Ganti mode terang/gelap">
+        <span class="ms">dark_mode</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="navbar" id="navbar" aria-label="Navigasi utama">
+    <button class="nav-item" data-tab="home" type="button"><span class="nav-ic"><span class="ms">home</span></span><span class="nav-lb">Beranda</span></button>
+    <button class="nav-item" data-tab="materi" type="button"><span class="nav-ic"><span class="ms">menu_book</span></span><span class="nav-lb">Materi</span></button>
+    <button class="nav-item" data-tab="contoh" type="button"><span class="nav-ic"><span class="ms">lightbulb</span></span><span class="nav-lb">Contoh</span></button>
+    <button class="nav-item" data-tab="bank" type="button"><span class="nav-ic"><span class="ms">quiz</span></span><span class="nav-lb">Bank Soal</span></button>
+    <button class="nav-item" data-tab="gen" type="button"><span class="nav-ic"><span class="ms">casino</span></span><span class="nav-lb">Generator</span></button>
+    <button class="nav-item" data-tab="pas" type="button"><span class="nav-ic"><span class="ms">timer</span></span><span class="nav-lb">Simulasi</span></button>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <noscript><div class="card">Aplikasi ini membutuhkan JavaScript.</div></noscript>
+    <section class="view" id="view-home" data-view="home" aria-label="Beranda"></section>
+    <section class="view" id="view-materi" data-view="materi" aria-label="Ringkasan materi" hidden></section>
+    <section class="view" id="view-contoh" data-view="contoh" aria-label="Contoh soal dan pembahasan" hidden></section>
+    <section class="view" id="view-bank" data-view="bank" aria-label="Bank soal latihan" hidden></section>
+    <section class="view" id="view-gen" data-view="gen" aria-label="Generator soal acak" hidden></section>
+    <section class="view" id="view-pas" data-view="pas" aria-label="Simulasi PAS" hidden></section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="dlg" id="dlg">
+    <form method="dialog">
+      <h3 id="dlgTitle">Konfirmasi</h3>
+      <div id="dlgMsg"></div>
+      <div class="dlg-actions">
+        <button class="btn text" value="cancel" id="dlgCancel">Batal</button>
+        <button class="btn filled" value="ok" id="dlgOk">Ya</button>
+      </div>
+    </form>
+  </dialog>
+
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+</body>
+</html>
