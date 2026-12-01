@@ -466,6 +466,17 @@ select:focus { outline: 2px solid var(--primary); border-color: transparent; }
 .kisi-meta { min-width: 0; }
 .kisi-ind { margin: 0; font-weight: 600; }
 .kisi-sec .qcard { box-shadow: none; background: var(--surface-1); }
+.kisi-filters { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 10px; }
+.seg.cols { display: grid; border-radius: 18px; width: 100%; }
+.seg.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg.cols button { padding: 0 8px; border-radius: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 479.98px) { .seg.cols button { font-size: .82rem; padding: 0 4px; } }
+.kisi-filters .field { flex: 1 1 100%; }
+@media (min-width: 700px) { .kisi-filters .field { flex: 1 1 300px; } }
+.kisi-gen-row { display: grid; gap: 10px; grid-template-columns: 1fr; align-items: end; margin-bottom: 4px; }
+@media (min-width: 700px) { .kisi-gen-row { grid-template-columns: minmax(0, 1fr) auto auto; } }
+#kgStage .qcard { margin-top: 14px; box-shadow: none; background: var(--surface-1); }
 .chip.mono { font-family: var(--mono); min-width: 44px; justify-content: center; }
 .chip.done { background: var(--success-container); border-color: var(--success); color: var(--on-success-container); }
 .chip.part { border-color: var(--warning); }

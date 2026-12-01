@@ -825,5 +825,9 @@
     return out;
   }
 
-  window.Gen = { generate, quiz };
+  window.Gen = {
+    generate, quiz,
+    // helper dipakai ulang oleh kisi-gen.js
+    H: { finalize, optM, optN, optP, optL, optV, fillM, fillP, fillN, footO, rmat, unimod, z, ROT, RULE, LT, PT_T, GEN_EL, GEN_PT, GEN_N }
+  };
 })();

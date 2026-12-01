@@ -33,9 +33,9 @@
       v: 1, theme: null, createdAt: Date.now(),
       bank: {},                                   // id → {sel, ok, attempts, wrong, ts}
       kisi: {},                                   // id soal kisi-kisi → {sel, ok, attempts, wrong, ts}
-      gen: { topic: 'mix', session: null, history: [] },
+      gen: { topic: 'mix', level: 'all', session: null, history: [] },
       pas: { paket: 'std', useGen: false, history: [], active: null, last: null },
-      ui: { bankFilter: { bab: 'all', sub: 'all', level: 'all', status: 'all', src: 'all' } }
+      ui: { bankFilter: { bab: 'all', sub: 'all', level: 'all', status: 'all', src: 'all' }, kisiLevel: 'all', kisiGen: null }
     };
   }
   function normalize(d) {
@@ -58,6 +58,9 @@
       s.pas.last = d.pas.last && Array.isArray(d.pas.last.items) ? d.pas.last : null;
     }
     if (d.ui && d.ui.bankFilter) Object.assign(s.ui.bankFilter, d.ui.bankFilter);
+    if (d.ui && ['all', 'mudah', 'sedang', 'sukar'].includes(d.ui.kisiLevel)) s.ui.kisiLevel = d.ui.kisiLevel;
+    if (d.ui && d.ui.kisiGen && d.ui.kisiGen.q && Array.isArray(d.ui.kisiGen.q.opts)) s.ui.kisiGen = d.ui.kisiGen;
+    if (d.gen && ['all', 'mudah', 'sedang', 'sukar'].includes(d.gen.level)) s.gen.level = d.gen.level;
     return s;
   }
   function load() {
@@ -424,18 +427,84 @@
           <span><b>Progres kisi-kisi</b></span><b id="kisiCount"></b>
           <div class="bar"><i id="kisiBar" style="width:0%"></i></div>
         </div>
-        <div class="btn-row" style="justify-content:space-between">
-          <div class="seg" id="kisiSeg" role="group" aria-label="Filter soal">
-            <button type="button" data-f="all">Semua</button><button type="button" data-f="belum">Belum dikerjakan</button><button type="button" data-f="salah">Pernah salah</button>
+        <div class="kisi-filters">
+          <div class="field"><span>Tingkat kesukaran</span>
+            <div class="seg cols cols-4" id="kisiLvl" role="group" aria-label="Filter tingkat kesukaran">
+              <button type="button" data-l="all">Semua</button><button type="button" data-l="mudah">Mudah</button><button type="button" data-l="sedang">Sedang</button><button type="button" data-l="sukar">Sukar</button>
+            </div>
           </div>
+          <div class="field"><span>Status pengerjaan</span>
+            <div class="seg cols cols-3" id="kisiSeg" role="group" aria-label="Filter status">
+              <button type="button" data-f="all">Semua</button><button type="button" data-f="belum">Belum<span class="hide-sm"> dikerjakan</span></button><button type="button" data-f="salah">Pernah salah</button>
+            </div>
+          </div>
+        </div>
+        <p class="small muted" id="kisiLvlInfo" style="margin:10px 0 0"></p>
+      </div>
+
+      <div class="card elev kisi-gen">
+        <div class="card-title"><span class="ms">auto_awesome</span><h3>Generate Soal Baru Sesuai Kisi-kisi</h3></div>
+        <p class="small muted">Buat soal baru tanpa batas dengan tipe dan tingkat kesukaran yang sama seperti kisi-kisi. Angkanya selalu berbeda, lengkap dengan pembahasan. Soal yang sudah dijawab tersimpan di <b>Riwayat Soal Random</b> (tab Generator).</p>
+        <div class="kisi-gen-row">
+          <label class="field"><span>Nomor kisi</span><select id="kgNo"></select></label>
+          <button class="btn filled" type="button" id="kgBtn"><span class="ms">auto_awesome</span>Generate Soal</button>
           <button class="btn tonal" type="button" id="kisiSim"><span class="ms">timer</span>Simulasi 30 soal · 120 menit</button>
         </div>
+        <div id="kgStage"></div>
       </div>
+
       <nav class="subnav" id="kisiNav" aria-label="Nomor kisi-kisi"></nav>
       <div id="kisiList"></div>`;
     $$('#kisiSeg button', v).forEach(b => b.addEventListener('click', () => { kisiFilter = b.dataset.f; drawKisi(); }));
+    $$('#kisiLvl button', v).forEach(b => b.addEventListener('click', () => { S.ui.kisiLevel = b.dataset.l; save(); fillKgNo(); drawKisi(); }));
     $('#kisiSim', v).addEventListener('click', () => { S.pas.paket = 'kisi'; save(); pasView = 'setup'; go('pas', true); });
+    $('#kgBtn', v).addEventListener('click', () => {
+      const sel = $('#kgNo', v).value;
+      const q = sel === 'acak' ? KisiGen.random(S.ui.kisiLevel, 'mix') : KisiGen.gen(+sel);
+      if (!q) { toast('Gagal membuat soal, coba lagi.'); return; }
+      S.ui.kisiGen = { q, sel: null }; save();
+      drawKgStage(true);
+    });
+    fillKgNo();
+    drawKgStage();
     drawKisi();
+  }
+  const kisiLevelOk = (k) => S.ui.kisiLevel === 'all' || k.level === S.ui.kisiLevel;
+  function fillKgNo() {
+    const sel = $('#kgNo');
+    if (!sel) return;
+    const lv = S.ui.kisiLevel;
+    const list = KISI.filter(kisiLevelOk);
+    sel.innerHTML = `<option value="acak">Acak${lv === 'all' ? '' : ' (' + LEVEL_NAME[lv] + ')'}</option>` + list.map(k => `<option value="${k.no}">No. ${k.no} · ${esc(k.short)} (${LEVEL_NAME[k.level]})</option>`).join('');
+  }
+  function pushGenHistory(q, sel, mode) {
+    S.gen.history.unshift({ id: q.id, q, sel, ok: sel === q.ans, ts: Date.now(), mode, topic: q.bab });
+    if (S.gen.history.length > HIST_MAX) S.gen.history.length = HIST_MAX;
+  }
+  function drawKgStage(scroll) {
+    const box = $('#kgStage');
+    if (!box) return;
+    box.innerHTML = '';
+    const st = S.ui.kisiGen;
+    if (!st) return;
+    const answered = st.sel != null;
+    const card = createQCard(st.q, {
+      reveal: answered, selected: st.sel, hideLevel: false,
+      onPick: (i, el) => {
+        st.sel = i; pushGenHistory(st.q, i, 'kisi'); save();
+        reveal(el, st.q, i, { animate: true });
+        kgFoot(el);
+        if (rendered.gen) drawGenHist();
+      }
+    });
+    box.appendChild(card);
+    if (answered) kgFoot(card);
+    if (scroll) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function kgFoot(card) {
+    const foot = card.querySelector('.qfoot');
+    foot.innerHTML = `<button class="btn filled" type="button"><span class="ms">auto_awesome</span>Generate soal lagi</button>`;
+    foot.querySelector('button').addEventListener('click', () => $('#kgBtn').click());
   }
   function updateKisiProgress() {
     const done = Object.keys(S.kisi).filter(id => KISI_BY_ID[id]).length;
@@ -452,13 +521,18 @@
   function drawKisi() {
     const v = $('#view-kisi');
     $$('#kisiSeg button', v).forEach(b => b.setAttribute('aria-pressed', b.dataset.f === kisiFilter ? 'true' : 'false'));
+    $$('#kisiLvl button', v).forEach(b => b.setAttribute('aria-pressed', b.dataset.l === S.ui.kisiLevel ? 'true' : 'false'));
     const keep = (q) => {
       const r = S.kisi[q.id];
       if (kisiFilter === 'belum') return !r;
       if (kisiFilter === 'salah') return r && r.wrong > 0;
       return true;
     };
-    const visible = KISI.filter(k => k.soal.some(keep));
+    const visible = KISI.filter(k => kisiLevelOk(k) && k.soal.some(keep));
+    const lvlNos = KISI.filter(kisiLevelOk);
+    $('#kisiLvlInfo', v).innerHTML = S.ui.kisiLevel === 'all'
+      ? `Menampilkan semua ${KISI.length} nomor kisi-kisi.`
+      : `Tingkat <b>${LEVEL_NAME[S.ui.kisiLevel]}</b>: nomor ${lvlNos.map(k => k.no).join(', ')} (${lvlNos.length} nomor, ${lvlNos.reduce((s, k) => s + k.soal.length, 0)} soal).`;
     $('#kisiNav', v).innerHTML = visible.map(k => `<button class="chip mono" type="button" data-no="${k.no}">${k.no}</button>`).join('');
     $$('#kisiNav .chip', v).forEach(c => c.addEventListener('click', () => {
       const t = document.getElementById('kisi-' + c.dataset.no);
@@ -479,9 +553,24 @@
             <p class="kisi-ind">${esc(k.ind)}</p>
           </div>
         </div>
-        <div class="qlist"></div>`;
+        <div class="qlist"></div>
+        <div class="btn-row" style="margin-top:12px"><button class="btn tonal kisi-more" type="button"><span class="ms">auto_awesome</span>Generate soal baru no. ${k.no}</button></div>`;
       const ql = sec.querySelector('.qlist');
       k.soal.filter(keep).forEach(q => ql.appendChild(kisiCard(q)));
+      sec.querySelector('.kisi-more').addEventListener('click', () => {
+        const q = KisiGen.gen(k.no);
+        if (!q) { toast('Gagal membuat soal, coba lagi.'); return; }
+        const card = createQCard(q, {
+          status: '<span class="badge gen">Soal baru</span>',
+          onPick: (i, el) => {
+            pushGenHistory(q, i, 'kisi'); save();
+            reveal(el, q, i, { animate: true });
+            if (rendered.gen) drawGenHist();
+          }
+        });
+        ql.appendChild(card);
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
       list.appendChild(sec);
     });
     updateKisiProgress();
@@ -699,6 +788,12 @@
             <button data-t="mix" type="button">Campuran</button><button data-t="mat" type="button">Matriks</button><button data-t="trf" type="button">Transformasi Geometri</button>
           </div>
         </div>
+        <div class="field"><span>Tingkat kesukaran</span>
+          <div class="seg cols cols-4" id="genLevel" role="group" style="max-width:520px" aria-label="Tingkat kesukaran generator">
+            <button data-l="all" type="button">Semua</button><button data-l="mudah" type="button">Mudah</button><button data-l="sedang" type="button">Sedang</button><button data-l="sukar" type="button">Sukar</button>
+          </div>
+          <span class="small muted" style="font-weight:500;letter-spacing:0" id="genLevelInfo"></span>
+        </div>
         <div class="btn-row">
           <button class="btn filled" id="genOne" type="button"><span class="ms">auto_awesome</span>Generate Soal Baru</button>
           <button class="btn tonal" data-quiz="5" type="button"><span class="ms">play_arrow</span>Kuis Acak 5 Soal</button>
@@ -719,7 +814,15 @@
       </div>`;
     const seg = () => $$('#genTopic button', v).forEach(b => b.setAttribute('aria-pressed', b.dataset.t === S.gen.topic ? 'true' : 'false'));
     seg();
-    $$('#genTopic button', v).forEach(b => b.addEventListener('click', () => { S.gen.topic = b.dataset.t; save(); seg(); }));
+    $$('#genTopic button', v).forEach(b => b.addEventListener('click', () => { S.gen.topic = b.dataset.t; save(); seg(); lvlSeg(); }));
+    const lvlSeg = () => {
+      $$('#genLevel button', v).forEach(b => b.setAttribute('aria-pressed', b.dataset.l === S.gen.level ? 'true' : 'false'));
+      const info = $('#genLevelInfo', v);
+      if (S.gen.level === 'all') info.textContent = 'Semua jenis soal generator (16 jenis).';
+      else { const nos = KisiGen.pool(S.gen.level, S.gen.topic); info.textContent = `Soal dibuat sesuai kisi-kisi tingkat ${LEVEL_NAME[S.gen.level]}: nomor ${nos.join(', ')}.`; }
+    };
+    lvlSeg();
+    $$('#genLevel button', v).forEach(b => b.addEventListener('click', () => { S.gen.level = b.dataset.l; save(); lvlSeg(); }));
     $('#genOne', v).addEventListener('click', () => startGen('single', 1));
     $$('[data-quiz]', v).forEach(b => b.addEventListener('click', () => startGen('quiz', +b.dataset.quiz)));
     $('#genHistMore', v).addEventListener('click', () => drawGenHist(true));
@@ -737,8 +840,13 @@
       const ok = await confirmDlg('Tinggalkan kuis yang sedang berjalan?', '<p>Soal yang sudah dijawab tetap tersimpan di riwayat.</p>', 'Mulai baru');
       if (!ok) return;
     }
-    const items = mode === 'single' ? [Gen.generate(S.gen.topic)] : Gen.quiz(S.gen.topic, n);
-    S.gen.session = { mode, topic: S.gen.topic, items, answers: items.map(() => null), idx: 0, finished: false, startedAt: Date.now() };
+    const lv = S.gen.level || 'all';
+    let items;
+    if (lv !== 'all' && window.KisiGen) {
+      items = mode === 'single' ? [KisiGen.random(lv, S.gen.topic)].filter(Boolean) : KisiGen.quiz(lv, S.gen.topic, n);
+    }
+    if (!items || !items.length) items = mode === 'single' ? [Gen.generate(S.gen.topic)] : Gen.quiz(S.gen.topic, n);
+    S.gen.session = { mode, topic: S.gen.topic, level: lv, items, answers: items.map(() => null), idx: 0, finished: false, startedAt: Date.now() };
     save();
     drawGenStage(true);
   }
@@ -811,7 +919,7 @@
     wrap.innerHTML = `
       <div class="card-title"><span class="ms">emoji_events</span><h3>Hasil Kuis Acak</h3></div>
       <div class="score-ring" style="--p:${p}"><div><div><b>${p}</b><small>nilai</small></div></div></div>
-      <p style="text-align:center"><b class="mono">${correct}/${total}</b> soal benar · topik <b>${s.topic === 'mat' ? 'Matriks' : s.topic === 'trf' ? 'Transformasi Geometri' : 'Campuran'}</b></p>
+      <p style="text-align:center"><b class="mono">${correct}/${total}</b> soal benar · topik <b>${s.topic === 'mat' ? 'Matriks' : s.topic === 'trf' ? 'Transformasi Geometri' : 'Campuran'}</b>${s.level && s.level !== 'all' ? ' · tingkat <b>' + LEVEL_NAME[s.level] + '</b>' : ''}</p>
       <div class="btn-row" style="justify-content:center;margin-bottom:12px">
         <button class="btn filled" type="button" id="qzAgain"><span class="ms">refresh</span>Kuis baru (${total} soal)</button>
         <button class="btn tonal" type="button" id="qzOne"><span class="ms">auto_awesome</span>Generate satuan</button>
